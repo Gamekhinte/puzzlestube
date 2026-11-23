@@ -317,16 +317,22 @@ export const CATEGORIES = ["Tiere", "Blumen und Garten", "Meer und Küste", "Fl�
 
 export const galleryThumb = (g: GalleryImage) => `galerie/${g.file}-k.jpg`
 
-export function loadGallery(g: GalleryImage): Promise<HTMLCanvasElement> {
-  return new Promise((res, rej) => {
+/** Lädt ein großes Galeriebild. Bei schlechtem Netz bis zu dreimal, mit kurzer Pause dazwischen. */
+export function loadGallery(g: GalleryImage, tries = 3): Promise<HTMLCanvasElement> {
+  return new Promise<HTMLCanvasElement>((res, rej) => {
     const im = new Image()
+    const t = setTimeout(() => { im.src = ''; rej(new Error('langsam')) }, 25000)
     im.onload = () => {
+      clearTimeout(t)
       const cv = document.createElement('canvas')
       cv.width = im.naturalWidth; cv.height = im.naturalHeight
       cv.getContext('2d')!.drawImage(im, 0, 0)
       res(cv)
     }
-    im.onerror = () => rej(new Error('Das Bild konnte nicht geladen werden.'))
+    im.onerror = () => { clearTimeout(t); rej(new Error('fehlt')) }
     im.src = `galerie/${g.file}.jpg`
+  }).catch(() => {
+    if (tries > 1) return new Promise<HTMLCanvasElement>((r) => setTimeout(() => r(loadGallery(g, tries - 1)), 1500))
+    throw new Error('Das Bild konnte nicht geladen werden. Prüf kurz das Internet und versuch es nochmal.')
   })
 }

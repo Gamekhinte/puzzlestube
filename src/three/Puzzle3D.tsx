@@ -93,7 +93,7 @@ export function Puzzle3D({ modelId, count, onExit }: Props) {
         }
         setLoading(false)
       } catch {
-        if (!dead) { setError('Die 3D-Ansicht konnte auf diesem Gerät nicht gestartet werden.'); setLoading(false) }
+        if (!dead) { setError(navigator.onLine === false ? 'Kein Internet. Das 3D-Modell wird beim ersten Öffnen geladen, danach geht es auch ohne.' : 'Das 3D-Puzzle hat nicht geladen. Versuch es gleich nochmal.'); setLoading(false) }
       }
     })()
     return () => { dead = true; stage?.dispose(); stageRef.current = null }
@@ -152,7 +152,10 @@ export function Puzzle3D({ modelId, count, onExit }: Props) {
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
             <div className="h2">{error}</div>
-            <button className="btn btn-primary" onClick={() => onExit()}>Zurück zur Auswahl</button>
+            <div className="flex flex-wrap justify-center gap-3">
+              <button className="btn" onClick={() => onExit()}>Zurück</button>
+              <button className="btn btn-primary" onClick={() => { setError(''); setRound((n) => n + 1) }}>Nochmal versuchen</button>
+            </div>
           </div>
         )}
         {done && (

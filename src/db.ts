@@ -13,28 +13,51 @@ export interface Game {
 export interface Game3D { id: string; model: string; count: number; placed: number[]; done: boolean; updatedAt: number }
 
 let dbp: Promise<IDBDatabase> | null = null
+/** Alte iPads (Safari 14) lassen indexedDB.open beim ersten Laden manchmal ewig hängen.
+ *  Abhilfe wie bei idb-keyval: so lange indexedDB.databases() anstupsen, bis es antwortet. */
+function idbReady(): Promise<void> {
+  const ua = navigator.userAgent
+  if (!/Safari\//.test(ua) || /Chrom(e|ium)\//.test(ua) || !indexedDB.databases) return Promise.resolve()
+  let timer = 0
+  return new Promise<void>((res) => {
+    const poke = () => { indexedDB.databases().finally(res) }
+    timer = window.setInterval(poke, 100)
+    setTimeout(res, 1500)
+    poke()
+  }).finally(() => clearInterval(timer))
+}
+function openOnce(): Promise<IDBDatabase> {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('puzzlestube', 1)
+    rq.onupgradeneeded = () => {
+      const d = rq.result
+      for (const s of ['albums', 'photos', 'games', 'games3d']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' })
+    }
+    rq.onsuccess = () => res(rq.result)
+    rq.onerror = () => rej(rq.error)
+  })
+}
+const within = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Zeit um')), ms))])
 function open(): Promise<IDBDatabase> {
   if (!dbp) {
-    dbp = new Promise((res, rej) => {
-      const rq = indexedDB.open('puzzlestube', 1)
-      rq.onupgradeneeded = () => {
-        const d = rq.result
-        for (const s of ['albums', 'photos', 'games', 'games3d']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' })
-      }
-      rq.onsuccess = () => res(rq.result)
-      rq.onerror = () => rej(rq.error)
-    })
+    // Antwortet der Speicher nicht, einmal neu versuchen statt ewig zu warten
+    dbp = idbReady().then(() => within(openOnce(), 4000)).catch(() => within(openOnce(), 6000))
+    dbp.then((d) => { d.onversionchange = () => { d.close(); dbp = null } }, () => { dbp = null })
   }
   return dbp
 }
-function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return open().then((d) => new Promise<T>((res, rej) => {
+function txOnce<T>(d: IDBDatabase, store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return new Promise<T>((res, rej) => {
     const t = d.transaction(store, mode)
     const rq = fn(t.objectStore(store))
     t.oncomplete = () => res(rq.result)
     t.onerror = () => rej(t.error)
     t.onabort = () => rej(t.error)
-  }))
+  })
+}
+/** iOS schließt die Verbindung manchmal, wenn die App im Hintergrund war. Dann einmal neu öffnen. */
+function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return open().then((d) => txOnce(d, store, mode, fn)).catch(() => { dbp = null; return open().then((d) => txOnce(d, store, mode, fn)) })
 }
 export const all = <T>(store: string) => tx<T[]>(store, 'readonly', (s) => s.getAll())
 export const get = <T>(store: string, id: string) => tx<T | undefined>(store, 'readonly', (s) => s.get(id))

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MODELS, MODEL_CATS, STUFEN, modelThumb } from '../three/models'
 import { type Game3D, all } from '../db'
+import { Bild } from '../ui/common'
 
 export function ThreeDTab({ onPlay }: { onPlay: (model: string, count: number) => void }) {
   const [count, setCount] = useState<number>(() => { try { const n = Number(localStorage.getItem('stufe3d')); return STUFEN.some(([s]) => s === n) ? n : 24 } catch { return 24 } })
@@ -42,7 +43,7 @@ export function ThreeDTab({ onPlay }: { onPlay: (model: string, count: number) =
               return (
                 <button key={m.id} className="kachel abzug text-left" onClick={() => onPlay(m.id, count)}>
                   <div className="foto aspect-[4/3] w-full !bg-[#efe3d0]">
-                    {<img src={modelThumb(m.id)} loading="lazy" alt="" className="bild h-full w-full object-contain" draggable={false} onLoad={(e) => e.currentTarget.classList.add('da')} ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.add('da') }} />}
+                    <Bild src={modelThumb(m.id)} className="h-full w-full object-contain" />
                   </div>
                   <div className="px-1 pb-2.5 pt-2">
                     <div className="text-[18px] font-semibold leading-tight">{m.name}</div>

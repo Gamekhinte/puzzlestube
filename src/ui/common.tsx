@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, SyntheticEvent } from 'react'
 
 const P: Record<string, ReactNode> = {
   puzzle: <path d="M9 4h2.2a2 2 0 1 1 3.6 0H17a2 2 0 0 1 2 2v2.2a2 2 0 1 0 0 3.6V15a2 2 0 0 1-2 2h-2.2a2 2 0 1 0-3.6 0H9a2 2 0 0 1-2-2v-2.2a2 2 0 1 1 0-3.6V6a2 2 0 0 1 2-2z" transform="translate(-1 1.5)" />,
@@ -114,4 +114,16 @@ export function grid(count: number, aspect: number): [number, number] {
     if (sc < score) { score = sc; best = [cols, rows] }
   }
   return best
+}
+
+/** Bild, das weich einblendet. Klappt das Laden nicht, nach kurzer Pause noch zweimal versuchen. */
+export function Bild({ src, className = '', lazy = true }: { src: string; className?: string; lazy?: boolean }) {
+  const fail = (e: SyntheticEvent<HTMLImageElement>) => {
+    const im = e.currentTarget, n = Number(im.dataset.n || 0)
+    if (n >= 2) { im.classList.add('da'); return }
+    im.dataset.n = String(n + 1)
+    setTimeout(() => { im.src = `${src}${src.includes('?') ? '&' : '?'}n=${n + 1}` }, 1500 * (n + 1))
+  }
+  return <img src={src} alt="" className={`bild ${className}`} draggable={false} loading={lazy ? 'lazy' : 'eager'}
+    onLoad={(e) => e.currentTarget.classList.add('da')} onError={fail} ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.add('da') }} />
 }

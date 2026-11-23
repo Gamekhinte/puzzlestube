@@ -144,7 +144,10 @@ export function PuzzleScreen({ imageId, cols, rows, onExit }: Props) {
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
             <div className="h2">{error}</div>
-            <button className="btn btn-primary" onClick={() => onExit()}>Zurück zur Auswahl</button>
+            <div className="flex flex-wrap justify-center gap-3">
+              <button className="btn" onClick={() => onExit()}>Zurück</button>
+              <button className="btn btn-primary" onClick={() => { setError(''); setRound((n) => n + 1) }}>Nochmal versuchen</button>
+            </div>
           </div>
         )}
         {showDone && (

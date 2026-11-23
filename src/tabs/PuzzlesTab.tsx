@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CATEGORIES, GALLERY, galleryThumb } from '../gallery'
 import { type Album, type Game, type Photo, addPhotos, all, deleteAlbum, deletePhoto, keepStorage, put, uid } from '../db'
-import { Bar, Confirm, Icon, Loading, Logo, Modal } from '../ui/common'
+import { Bar, Bild, Confirm, Icon, Loading, Logo, Modal } from '../ui/common'
 
 export function PuzzlesTab({ onPick, onResume }: { onPick: (imageId: string) => void; onResume: (g: Game) => void }) {
   const [credits, setCredits] = useState(false)
@@ -68,7 +68,7 @@ export function PuzzlesTab({ onPick, onResume }: { onPick: (imageId: string) => 
       {/* Bild des Tages als großer Abzug mit Bildunterschrift */}
       <button className="kachel abzug mb-5 block w-full text-left" onClick={() => onPick(today.id)}>
         <div className="foto aspect-[16/10] w-full sm:aspect-[21/9] lg:aspect-auto lg:h-[340px]">
-          <img src={`galerie/${today.file}.jpg`} alt="" className="bild h-full w-full object-cover" draggable={false} onLoad={(e) => e.currentTarget.classList.add('da')} ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.add('da') }} />
+          <Bild src={`galerie/${today.file}.jpg`} className="h-full w-full object-cover" lazy={false} />
         </div>
         <div className="flex items-center gap-3 px-1.5 py-3">
           <div className="min-w-0 flex-1">
@@ -183,7 +183,7 @@ export function Tile({ src, title, sub, onClick, badge, small = false }: { src?:
   return (
     <button className={`kachel abzug relative text-left ${small ? 'w-[168px] flex-none snap-start sm:w-[210px]' : ''}`} onClick={onClick}>
       <div className="foto aspect-[4/3] w-full">
-        {src && <img src={src} alt="" className="bild h-full w-full object-cover" draggable={false} loading="lazy" onLoad={(e) => e.currentTarget.classList.add('da')} ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.add('da') }} />}
+        {src && <Bild src={src} className="h-full w-full object-cover" />}
       </div>
       {badge}
       <div className="px-1 pb-2.5 pt-2">

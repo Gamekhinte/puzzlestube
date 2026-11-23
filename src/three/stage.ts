@@ -47,7 +47,7 @@ export type Step = (text: string) => void
 
 async function cutModel(modelId: string, count: number, seed: number, step: Step) {
   step('Modell wird geladen')
-  const scene = await loadModel(modelFile(modelId))
+  const scene = await loadModel(modelFile(modelId), (p) => step(p < 100 ? `Modell wird geladen, ${p} %` : 'Modell wird geladen'))
   await tick()
   step('Teile werden geschnitten')
   await tick()

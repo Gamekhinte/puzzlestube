@@ -21,8 +21,14 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !k.includes('vorschau')).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  // Die vorige Version bleibt noch liegen: eine schon offene alte Seite findet so ihre Programmteile weiter.
+  e.waitUntil(caches.keys().then((keys) => {
+    const old = keys.filter((k) => k.startsWith('puzzlestube-') && k !== CACHE && !k.includes('vorschau')).sort();
+    return Promise.all(old.slice(0, -1).map((k) => caches.delete(k)));
+  }).then(() => self.clients.claim()));
 });
+// Bei schlechtem Netz nicht ewig warten: nach ein paar Sekunden die gespeicherte Seite nehmen.
+const timeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('langsam')), ms); p.then((v) => { clearTimeout(t); res(v); }, (err) => { clearTimeout(t); rej(err); }); });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
@@ -31,16 +37,18 @@ self.addEventListener('fetch', (e) => {
   // Update die alte Seite, die auf gelöschte Programmdateien zeigt, und bleibt beim Logo hängen.
   const page = e.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   if (page) {
-    e.respondWith(fetch(e.request).then((res) => {
+    const net = fetch(e.request).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./', copy)); }
       return res;
-    }).catch(() => caches.match('./')));
+    });
+    const good = net.then((r) => (r.ok ? r : Promise.reject(new Error(String(r.status)))));
+    e.respondWith(caches.open(CACHE).then((c) => c.match('./')).then((saved) => saved ? timeout(good, 3500).catch(() => saved) : net).catch(() => caches.match('./')));
     return;
   }
   // Alles andere (Programm, Bilder): erst aus dem Speicher, sonst aus dem Netz und merken.
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+      if (res.ok && res.status === 200) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
       return res;
     }))
   );

@@ -3,11 +3,25 @@ import { PuzzlesTab } from './tabs/PuzzlesTab'
 import { PieceCountModal } from './ui/PieceCountModal'
 import { Icon, Loading } from './ui/common'
 
+/** Lädt einen Programmteil nach. Klappt es nicht (Netz weg, gerade neue Version), noch zweimal
+ *  versuchen und zur Not die Seite einmal neu laden, statt hängen zu bleiben. */
+function retry<T>(load: () => Promise<T>): Promise<T> {
+  const again = (n: number): Promise<T> => load().catch((e) => {
+    if (n > 0) return new Promise<T>((r) => setTimeout(() => r(again(n - 1)), 1200))
+    try {
+      if (sessionStorage.getItem('neu-geladen') !== '1') { sessionStorage.setItem('neu-geladen', '1'); location.reload(); return new Promise<T>(() => {}) }
+    } catch { /* kein Speicher */ }
+    throw e
+  })
+  return again(2)
+}
+try { setTimeout(() => sessionStorage.removeItem('neu-geladen'), 20000) } catch { /* egal */ }
+
 // Der 3D-Teil (three.js) ist groß. Er wird erst geladen, wenn man ihn braucht, damit die App schnell startet.
-const ThreeDTab = lazy(() => import('./tabs/ThreeDTab').then((m) => ({ default: m.ThreeDTab })))
-const CollectionTab = lazy(() => import('./tabs/CollectionTab').then((m) => ({ default: m.CollectionTab })))
-const PuzzleScreen = lazy(() => import('./puzzle/PuzzleScreen').then((m) => ({ default: m.PuzzleScreen })))
-const Puzzle3D = lazy(() => import('./three/Puzzle3D').then((m) => ({ default: m.Puzzle3D })))
+const ThreeDTab = lazy(() => retry(() => import('./tabs/ThreeDTab').then((m) => ({ default: m.ThreeDTab }))))
+const CollectionTab = lazy(() => retry(() => import('./tabs/CollectionTab').then((m) => ({ default: m.CollectionTab }))))
+const PuzzleScreen = lazy(() => retry(() => import('./puzzle/PuzzleScreen').then((m) => ({ default: m.PuzzleScreen }))))
+const Puzzle3D = lazy(() => retry(() => import('./three/Puzzle3D').then((m) => ({ default: m.Puzzle3D }))))
 
 type Tab = 'puzzles' | '3d' | 'sammlung'
 type Play = { kind: '2d'; imageId: string; cols: number; rows: number } | { kind: '3d'; model: string; count: number }

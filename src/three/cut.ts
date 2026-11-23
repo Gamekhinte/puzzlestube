@@ -19,10 +19,12 @@ export interface Soup {
 }
 
 const loaded = new Map<string, Promise<THREE.Group>>()
-export function loadModel(url: string): Promise<THREE.Group> {
+export function loadModel(url: string, onProgress?: (pct: number) => void): Promise<THREE.Group> {
   let p = loaded.get(url)
   if (!p) {
-    p = new GLTFLoader().loadAsync(url).then((g) => g.scene)
+    // bei schlechtem Netz einmal neu versuchen
+    const once = () => new GLTFLoader().loadAsync(url, (e) => { if (e.total) onProgress?.(Math.round((e.loaded / e.total) * 100)) }).then((g) => g.scene)
+    p = once().catch(() => new Promise<void>((r) => setTimeout(r, 1500)).then(once))
     p.catch(() => loaded.delete(url))
     loaded.set(url, p)
   }

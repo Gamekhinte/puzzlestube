@@ -15,7 +15,16 @@ class Fehlergrenze extends Component<{ children: ReactNode }, { err: string }> {
   state = { err: '' }
   static getDerivedStateFromError(e: unknown) { return { err: String((e as Error)?.message || e) } }
   componentDidCatch(e: unknown) { (window as unknown as { __zeigeFehler?: (m: string) => void }).__zeigeFehler?.('App: ' + String((e as Error)?.message || e)) }
-  render() { return this.state.err ? <div style={{ padding: 24, fontSize: 20 }}>Die Puzzlestube konnte nicht starten.</div> : this.props.children }
+  render() {
+    if (!this.state.err) return this.props.children
+    return (
+      <div className="tisch fixed inset-0 flex flex-col items-center justify-center gap-5 p-6 text-center">
+        <div className="h2">Da hat etwas nicht geklappt.</div>
+        <p className="text-[19px] text-ink2">Dein Spielstand ist gespeichert.</p>
+        <button className="btn btn-primary" onClick={() => location.reload()}>Neu laden</button>
+      </div>
+    )
+  }
 }
 const show = () => createRoot(root).render(<StrictMode><Fehlergrenze><App /></Fehlergrenze></StrictMode>)
 setTimeout(show, Math.max(0, 900 - (performance.now() - started)))
@@ -40,12 +49,7 @@ if (import.meta.env.DEV && location.search.includes('vorschauBauen')) {
 }
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  // Neue Versionen kommen still im Hintergrund und sind beim nächsten Öffnen da.
+  // Kein automatisches Neuladen mehr: das hat mitten im Puzzeln oder beim ersten Start gestört.
   window.addEventListener('load', () => { void navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {}) })
-  // Nach einem Update übernimmt der neue Service Worker: einmal neu laden, damit alles zusammenpasst.
-  let reloaded = false
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded || !navigator.serviceWorker.controller) return
-    reloaded = true
-    location.reload()
-  })
 }
